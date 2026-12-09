@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Генератор плашек Bodycam</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-dot"></div>
+    <div>
+      <h1>Генератор плашек записи Bodycam</h1>
+      <p>Заполните поля, настройте внешний вид и скачайте плашку в&nbsp;PNG с&nbsp;прозрачным фоном</p>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Панель настроек -->
+    <section class="panel controls">
+      <h2>Данные плашки</h2>
+
+      <label class="field">
+        <span>Заголовок</span>
+        <input type="text" id="title" value="Ведется запись" autocomplete="off">
+      </label>
+
+      <label class="field">
+        <span>Номер устройства <em>(цифры)</em></span>
+        <input type="text" id="device" value="631-871" autocomplete="off">
+      </label>
+
+      <label class="field">
+        <span>Начало записи <em>(цифры)</em></span>
+        <input type="text" id="start" value="10.12.2026 / 00:50" autocomplete="off">
+      </label>
+
+      <label class="field">
+        <span>Время записи <em>(цифры)</em></span>
+        <input type="text" id="duration" value="00:00:03" autocomplete="off">
+      </label>
+
+      <h2>Оформление</h2>
+
+      <div class="field-row">
+        <label class="field half">
+          <span>Цвет рамки и кнопок</span>
+          <input type="color" id="accent" value="#ff3040">
+        </label>
+        <label class="field half">
+          <span>Цвет текста</span>
+          <input type="color" id="textColor" value="#ffffff">
+        </label>
+      </div>
+
+      <div class="field-row">
+        <label class="field half">
+          <span>Цвет фона</span>
+          <input type="color" id="bgColor" value="#000000">
+        </label>
+        <label class="field half">
+          <span>Прозрачность фона: <b id="bgAlphaValue">72%</b></span>
+          <input type="range" id="bgAlpha" min="0" max="100" value="72">
+        </label>
+      </div>
+
+      <p class="hint-small">
+        Ползунок на <b>0%</b> — фон полностью прозрачный (видна только рамка и текст).
+        На <b>72%</b> — как на скриншоте.
+      </p>
+
+      <label class="check">
+        <input type="checkbox" id="showButtons" checked>
+        <span>Показывать кнопки «пауза / стоп»</span>
+      </label>
+
+      <h2>Экспорт</h2>
+
+      <div class="field-row">
+        <label class="field half">
+          <span>Масштаб PNG</span>
+          <select id="scale">
+            <option value="1">1× (обычный)</option>
+            <option value="2" selected>2× (для видео 1080p)</option>
+            <option value="3">3×</option>
+            <option value="4">4×</option>
+          </select>
+        </label>
+        <div class="field half export-size">
+          <span>Итоговый размер</span>
+          <b id="exportSize">—</b>
+        </div>
+      </div>
+
+      <div class="buttons">
+        <button id="download" class="btn primary">⬇ Скачать PNG</button>
+        <button id="reset" class="btn ghost">Сбросить</button>
+      </div>
+
+      <p class="hint-small">PNG сохраняется с прозрачным фоном — его можно наложить поверх видео в любом редакторе.</p>
+    </section>
+
+    <!-- Предпросмотр -->
+    <section class="panel preview">
+      <div class="preview-head">
+        <h2>Предпросмотр</h2>
+        <span class="size-badge" id="sizeInfo">—</span>
+      </div>
+
+      <div class="checker" id="checker">
+        <canvas id="preview"></canvas>
+      </div>
+
+      <p class="hint-small center">
+        Шахматный фон показывает прозрачные области — в готовом PNG они будут невидимы.
+      </p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    Статический сайт · работает офлайн · публикуется через GitHub Pages
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
