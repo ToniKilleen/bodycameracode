@@ -261,3 +261,132 @@ body {
   font-size: 12.5px;
   color: var(--muted);
 }
+
+/* ===== Вкладки ===== */
+.tabs {
+  display: flex;
+  gap: 8px;
+  max-width: 1100px;
+  margin: 0 auto 18px;
+}
+
+.tab {
+  padding: 10px 20px;
+  font-size: 14px;
+  font-weight: 700;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--muted);
+  cursor: pointer;
+  transition: background .15s, color .15s, border-color .15s;
+}
+
+.tab:hover { color: var(--text); }
+
+.tab.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+
+/* ===== Кнопки-переключатели режимов ===== */
+.mode-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.mode-btn {
+  padding: 10px 8px;
+  font-size: 13.5px;
+  font-weight: 700;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--panel-2);
+  color: var(--muted);
+  cursor: pointer;
+  transition: border-color .15s, color .15s, background .15s;
+}
+
+.mode-btn:hover { color: var(--text); }
+
+.mode-btn.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(255, 48, 64, .1);
+}
+
+/* Поля конкретного режима */
+.opt { display: none; }
+.opt.visible { display: block; }
+
+/* Кнопка выбора файла */
+.file-btn {
+  display: inline-block;
+  padding: 11px 16px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  font-weight: 700;
+  font-size: 14.5px;
+  cursor: pointer;
+  transition: filter .15s;
+}
+
+.file-btn:hover { filter: brightness(1.15); }
+
+/* ===== Сцена цензуры ===== */
+.censor-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 320px;
+  padding: 12px;
+  background: #1b1b20;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.censor-stage.dragover {
+  border-color: var(--accent);
+  background: rgba(255, 48, 64, .06);
+}
+
+.censor-stage canvas {
+  display: none;
+  touch-action: none;
+  cursor: crosshair;
+  box-shadow: 0 6px 28px rgba(0, 0, 0, .5);
+  border-radius: 4px;
+}
+
+.censor-stage canvas.visible { display: block; }
+
+.drop-hint {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px;
+  color: var(--muted);
+  font-size: 14.5px;
+  line-height: 1.7;
+  pointer-events: none;
+}
+
+.drop-hint.hidden { display: none; }
+
+.btn:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+  filter: none;
+}

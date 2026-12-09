@@ -10,112 +10,213 @@
   <header class="site-header">
     <div class="header-dot"></div>
     <div>
-      <h1>Генератор плашек записи Bodycam</h1>
-      <p>Заполните поля, настройте внешний вид и скачайте плашку в&nbsp;PNG с&nbsp;прозрачным фоном</p>
+      <h1>Генератор плашек и цензуры</h1>
+      <p>Плашки записи с&nbsp;прозрачным фоном и&nbsp;цензура лица для видео</p>
     </div>
   </header>
 
-  <main class="layout">
-    <!-- Панель настроек -->
-    <section class="panel controls">
-      <h2>Данные плашки</h2>
+  <nav class="tabs">
+    <button class="tab active" data-tab="plaque" type="button">Плашка записи</button>
+    <button class="tab" data-tab="censor" type="button">Цензура лица</button>
+  </nav>
 
-      <label class="field">
-        <span>Заголовок</span>
-        <input type="text" id="title" value="Ведется запись" autocomplete="off">
-      </label>
+  <!-- ===================== Вкладка 1: Плашка ===================== -->
+  <div class="tab-content active" id="tab-plaque">
+    <main class="layout">
+      <!-- Панель настроек -->
+      <section class="panel controls">
+        <h2>Данные плашки</h2>
 
-      <label class="field">
-        <span>Номер устройства <em>(цифры)</em></span>
-        <input type="text" id="device" value="631-871" autocomplete="off">
-      </label>
-
-      <label class="field">
-        <span>Начало записи <em>(цифры)</em></span>
-        <input type="text" id="start" value="10.12.2026 / 00:50" autocomplete="off">
-      </label>
-
-      <label class="field">
-        <span>Время записи <em>(цифры)</em></span>
-        <input type="text" id="duration" value="00:00:03" autocomplete="off">
-      </label>
-
-      <h2>Оформление</h2>
-
-      <div class="field-row">
-        <label class="field half">
-          <span>Цвет рамки и кнопок</span>
-          <input type="color" id="accent" value="#ff3040">
+        <label class="field">
+          <span>Заголовок</span>
+          <input type="text" id="title" value="Ведется запись" autocomplete="off">
         </label>
-        <label class="field half">
-          <span>Цвет текста</span>
-          <input type="color" id="textColor" value="#ffffff">
+
+        <label class="field">
+          <span>Номер устройства <em>(цифры)</em></span>
+          <input type="text" id="device" value="631-871" autocomplete="off">
         </label>
-      </div>
 
-      <div class="field-row">
-        <label class="field half">
-          <span>Цвет фона</span>
-          <input type="color" id="bgColor" value="#000000">
+        <label class="field">
+          <span>Начало записи <em>(цифры)</em></span>
+          <input type="text" id="start" value="10.12.2026 / 00:50" autocomplete="off">
         </label>
-        <label class="field half">
-          <span>Прозрачность фона: <b id="bgAlphaValue">72%</b></span>
-          <input type="range" id="bgAlpha" min="0" max="100" value="72">
+
+        <label class="field">
+          <span>Время записи <em>(цифры)</em></span>
+          <input type="text" id="duration" value="00:00:03" autocomplete="off">
         </label>
-      </div>
 
-      <p class="hint-small">
-        Ползунок на <b>0%</b> — фон полностью прозрачный (видна только рамка и текст).
-        На <b>72%</b> — как на скриншоте.
-      </p>
+        <h2>Оформление</h2>
 
-      <label class="check">
-        <input type="checkbox" id="showButtons" checked>
-        <span>Показывать кнопки «пауза / стоп»</span>
-      </label>
-
-      <h2>Экспорт</h2>
-
-      <div class="field-row">
-        <label class="field half">
-          <span>Масштаб PNG</span>
-          <select id="scale">
-            <option value="1">1× (обычный)</option>
-            <option value="2" selected>2× (для видео 1080p)</option>
-            <option value="3">3×</option>
-            <option value="4">4×</option>
-          </select>
-        </label>
-        <div class="field half export-size">
-          <span>Итоговый размер</span>
-          <b id="exportSize">—</b>
+        <div class="field-row">
+          <label class="field half">
+            <span>Цвет рамки и кнопок</span>
+            <input type="color" id="accent" value="#ff3040">
+          </label>
+          <label class="field half">
+            <span>Цвет текста</span>
+            <input type="color" id="textColor" value="#ffffff">
+          </label>
         </div>
-      </div>
 
-      <div class="buttons">
-        <button id="download" class="btn primary">⬇ Скачать PNG</button>
-        <button id="reset" class="btn ghost">Сбросить</button>
-      </div>
+        <div class="field-row">
+          <label class="field half">
+            <span>Цвет фона</span>
+            <input type="color" id="bgColor" value="#000000">
+          </label>
+          <label class="field half">
+            <span>Прозрачность фона: <b id="bgAlphaValue">72%</b></span>
+            <input type="range" id="bgAlpha" min="0" max="100" value="72">
+          </label>
+        </div>
 
-      <p class="hint-small">PNG сохраняется с прозрачным фоном — его можно наложить поверх видео в любом редакторе.</p>
-    </section>
+        <p class="hint-small">
+          Ползунок на <b>0%</b> — фон полностью прозрачный (видна только рамка и текст).
+          На <b>72%</b> — как на скриншоте.
+        </p>
 
-    <!-- Предпросмотр -->
-    <section class="panel preview">
-      <div class="preview-head">
-        <h2>Предпросмотр</h2>
-        <span class="size-badge" id="sizeInfo">—</span>
-      </div>
+        <label class="check">
+          <input type="checkbox" id="showButtons" checked>
+          <span>Показывать кнопки «пауза / стоп»</span>
+        </label>
 
-      <div class="checker" id="checker">
-        <canvas id="preview"></canvas>
-      </div>
+        <h2>Экспорт</h2>
 
-      <p class="hint-small center">
-        Шахматный фон показывает прозрачные области — в готовом PNG они будут невидимы.
-      </p>
-    </section>
-  </main>
+        <div class="field-row">
+          <label class="field half">
+            <span>Масштаб PNG</span>
+            <select id="scale">
+              <option value="1">1× (обычный)</option>
+              <option value="2" selected>2× (для видео 1080p)</option>
+              <option value="3">3×</option>
+              <option value="4">4×</option>
+            </select>
+          </label>
+          <div class="field half export-size">
+            <span>Итоговый размер</span>
+            <b id="exportSize">—</b>
+          </div>
+        </div>
+
+        <div class="buttons">
+          <button id="download" class="btn primary">⬇ Скачать PNG</button>
+          <button id="reset" class="btn ghost">Сбросить</button>
+        </div>
+
+        <p class="hint-small">PNG сохраняется с прозрачным фоном — его можно наложить поверх видео в любом редакторе.</p>
+      </section>
+
+      <!-- Предпросмотр -->
+      <section class="panel preview">
+        <div class="preview-head">
+          <h2>Предпросмотр</h2>
+          <span class="size-badge" id="sizeInfo">—</span>
+        </div>
+
+        <div class="checker" id="checker">
+          <canvas id="preview"></canvas>
+        </div>
+
+        <p class="hint-small center">
+          Шахматный фон показывает прозрачные области — в готовом PNG они будут невидимы.
+        </p>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================== Вкладка 2: Цензура ===================== -->
+  <div class="tab-content" id="tab-censor">
+    <main class="layout">
+      <!-- Настройки цензуры -->
+      <section class="panel controls">
+        <h2>Изображение</h2>
+
+        <label class="file-btn">
+          📷 Выбрать фото
+          <input type="file" id="censorFile" accept="image/*" hidden>
+        </label>
+        <p class="hint-small">
+          Или перетащите файл в область справа, или вставьте картинку через <b>Ctrl+V</b>.
+        </p>
+
+        <h2>Режим цензуры</h2>
+
+        <div class="mode-grid">
+          <button type="button" class="mode-btn active" data-mode="solid">⬛ Сплошной блок</button>
+          <button type="button" class="mode-btn" data-mode="pixel">🟦 Пиксели</button>
+          <button type="button" class="mode-btn" data-mode="blur">🌫 Размытие</button>
+          <button type="button" class="mode-btn" data-mode="glitch">📺 Глитч</button>
+        </div>
+
+        <div class="opt visible" data-opt="solid">
+          <div class="field-row">
+            <label class="field half">
+              <span>Цвет блока</span>
+              <input type="color" id="czColor" value="#000000">
+            </label>
+            <label class="field half">
+              <span>Подпись (необязательно)</span>
+              <input type="text" id="czText" placeholder="напр. O5-1" autocomplete="off">
+            </label>
+          </div>
+        </div>
+
+        <div class="opt" data-opt="pixel">
+          <label class="field">
+            <span>Размер пикселя: <b id="czBlockValue">16</b> px</span>
+            <input type="range" id="czBlock" min="4" max="48" value="16">
+          </label>
+        </div>
+
+        <div class="opt" data-opt="blur">
+          <label class="field">
+            <span>Сила размытия: <b id="czBlurValue">12</b> px</span>
+            <input type="range" id="czBlur" min="2" max="40" value="12">
+          </label>
+        </div>
+
+        <div class="opt" data-opt="glitch">
+          <button type="button" class="btn ghost" id="czReseed">🎲 Другой глитч</button>
+        </div>
+
+        <h2>Область</h2>
+
+        <div class="buttons">
+          <button type="button" class="btn ghost" id="czBar">— Бар —</button>
+          <button type="button" class="btn ghost" id="czSquare">■ Квадрат</button>
+        </div>
+        <p class="hint-small">
+          Тяните рамку <b>за углы</b>, чтобы изменить размер; двигайте <b>перетаскиванием</b> из центра.
+        </p>
+
+        <div class="buttons">
+          <button id="czDownload" class="btn primary" disabled>⬇ Скачать PNG</button>
+        </div>
+
+        <p class="hint-small">Сохраняется исходное фото со всеми наложениями — в PNG.</p>
+      </section>
+
+      <!-- Предпросмотр цензуры -->
+      <section class="panel preview">
+        <div class="preview-head">
+          <h2>Предпросмотр</h2>
+          <span class="size-badge" id="czInfo">фото не загружено</span>
+        </div>
+
+        <div class="censor-stage" id="czStage">
+          <canvas id="czCanvas"></canvas>
+          <div class="drop-hint" id="czHint">
+            <span>Загрузите фото:<br>кнопка, перетаскивание или <b>Ctrl+V</b></span>
+          </div>
+        </div>
+
+        <p class="hint-small center">
+          Рамка области видна только в предпросмотре — в сохранённом PNG её не будет.
+        </p>
+      </section>
+    </main>
+  </div>
 
   <footer class="site-footer">
     Статический сайт · работает офлайн · публикуется через GitHub Pages
