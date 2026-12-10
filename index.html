@@ -132,13 +132,29 @@
       <section class="panel controls">
         <h2>Изображение</h2>
 
-        <label class="file-btn">
-          📷 Выбрать фото
-          <input type="file" id="censorFile" accept="image/*" hidden>
-        </label>
+        <div class="buttons">
+          <label class="file-btn">
+            📷 Выбрать фото
+            <input type="file" id="censorFile" accept="image/*" hidden>
+          </label>
+          <button type="button" class="btn ghost" id="czRemove" hidden>Без фото</button>
+        </div>
         <p class="hint-small">
-          Или перетащите файл в область справа, или вставьте картинку через <b>Ctrl+V</b>.
+          Фото <b>необязательно</b>: без него сразу получается картинка с прозрачным фоном —
+          настройте область и скачивайте. Фото можно перетащить в область справа
+          или вставить через <b>Ctrl+V</b>.
         </p>
+
+        <div class="field-row" id="czSizeRow">
+          <label class="field half">
+            <span>Ширина</span>
+            <input type="number" id="czW" min="32" max="4096" value="640">
+          </label>
+          <label class="field half">
+            <span>Высота</span>
+            <input type="number" id="czH" min="32" max="4096" value="360">
+          </label>
+        </div>
 
         <h2>Режим цензуры</h2>
 
@@ -177,6 +193,10 @@
         </div>
 
         <div class="opt" data-opt="glitch">
+          <label class="check">
+            <input type="checkbox" id="czAnimate" checked>
+            <span>Анимировать глитч</span>
+          </label>
           <button type="button" class="btn ghost" id="czReseed">🎲 Другой глитч</button>
         </div>
 
@@ -190,11 +210,31 @@
           Тяните рамку <b>за углы</b>, чтобы изменить размер; двигайте <b>перетаскиванием</b> из центра.
         </p>
 
-        <div class="buttons">
-          <button id="czDownload" class="btn primary" disabled>⬇ Скачать PNG</button>
+        <div class="field-row">
+          <label class="field half">
+            <span>Формат</span>
+            <select id="czFormat">
+              <option value="png" selected>PNG (один кадр)</option>
+              <option value="gif">GIF (анимация)</option>
+              <option value="mp4">MP4 (видео)</option>
+            </select>
+          </label>
+          <label class="field half" id="czDurationWrap" hidden>
+            <span>Длительность</span>
+            <select id="czDuration">
+              <option value="1">1 секунда</option>
+              <option value="2">2 секунды</option>
+              <option value="3" selected>3 секунды</option>
+              <option value="5">5 секунд</option>
+            </select>
+          </label>
         </div>
 
-        <p class="hint-small">Сохраняется исходное фото со всеми наложениями — в PNG.</p>
+        <div class="buttons">
+          <button id="czDownload" class="btn primary">⬇ Скачать PNG</button>
+        </div>
+
+        <p class="hint-small" id="czExportHint">PNG — один кадр (прозрачный фон, если без фото).</p>
       </section>
 
       <!-- Предпросмотр цензуры -->
@@ -206,13 +246,13 @@
 
         <div class="censor-stage" id="czStage">
           <canvas id="czCanvas"></canvas>
-          <div class="drop-hint" id="czHint">
+          <div class="drop-hint hidden" id="czHint">
             <span>Загрузите фото:<br>кнопка, перетаскивание или <b>Ctrl+V</b></span>
           </div>
         </div>
 
         <p class="hint-small center">
-          Рамка области видна только в предпросмотре — в сохранённом PNG её не будет.
+          Рамка области видна только в предпросмотре — в сохранённом файла её не будет.
         </p>
       </section>
     </main>
@@ -222,6 +262,7 @@
     Статический сайт · работает офлайн · публикуется через GitHub Pages
   </footer>
 
+  <script src="vendor/mp4-muxer.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
