@@ -102,6 +102,7 @@ body {
 .field b { color: var(--text); }
 
 .field input[type="text"],
+.field input[type="number"],
 .field select {
   width: 100%;
   padding: 9px 11px;
@@ -389,4 +390,29 @@ body {
   opacity: .45;
   cursor: not-allowed;
   filter: none;
+}
+
+.mode-btn:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+.mode-btn:disabled:hover { color: var(--muted); }
+
+/* Скрытые элементы (hidden должен побеждать display:block) */
+[hidden] { display: none !important; }
+
+/* Кнопка файла внутри ряда кнопок */
+.buttons .file-btn { flex: 1; text-align: center; }
+
+/* Шахматка для режима «без фото» — показывает прозрачность */
+.censor-stage.standalone {
+  background-color: #1b1b20;
+  background-image:
+    linear-gradient(45deg, #26262d 25%, transparent 25%),
+    linear-gradient(-45deg, #26262d 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #26262d 75%),
+    linear-gradient(-45deg, transparent 75%, #26262d 75%);
+  background-size: 22px 22px;
+  background-position: 0 0, 0 11px, 11px -11px, -11px 0;
 }

@@ -328,39 +328,60 @@ document.querySelectorAll('.tab').forEach(btn => {
 
 /* =====================================================================
    Вкладка 2: Цензура лица / глаз
-   Загрузка фото → перетаскиваемая область → эффект → экспорт PNG.
+   - фото необязательно: без него — отдельная картинка с прозрачным фоном
+   - перетаскиваемая область (перемещение и изменение за углы)
+   - режимы: сплошной блок с подписью, пиксели, размытие, глитч
+   - анимированный глитч в предпросмотре
+   - экспорт: PNG (кадр) / GIF и MP4 (анимация с выбором длительности)
    ===================================================================== */
 
 const cz = {
-  file:   document.getElementById('censorFile'),
-  stage:  document.getElementById('czStage'),
-  canvas: document.getElementById('czCanvas'),
-  hint:   document.getElementById('czHint'),
-  info:   document.getElementById('czInfo'),
-  color:  document.getElementById('czColor'),
-  text:   document.getElementById('czText'),
-  block:  document.getElementById('czBlock'),
-  blockV: document.getElementById('czBlockValue'),
-  blur:   document.getElementById('czBlur'),
-  blurV:  document.getElementById('czBlurValue'),
-  reseed: document.getElementById('czReseed'),
-  bar:    document.getElementById('czBar'),
-  square: document.getElementById('czSquare'),
+  file:     document.getElementById('censorFile'),
+  remove:   document.getElementById('czRemove'),
+  sizeRow:  document.getElementById('czSizeRow'),
+  wInput:   document.getElementById('czW'),
+  hInput:   document.getElementById('czH'),
+  stage:    document.getElementById('czStage'),
+  canvas:   document.getElementById('czCanvas'),
+  hint:     document.getElementById('czHint'),
+  info:     document.getElementById('czInfo'),
+  color:    document.getElementById('czColor'),
+  text:     document.getElementById('czText'),
+  block:    document.getElementById('czBlock'),
+  blockV:   document.getElementById('czBlockValue'),
+  blur:     document.getElementById('czBlur'),
+  blurV:    document.getElementById('czBlurValue'),
+  animate:  document.getElementById('czAnimate'),
+  reseed:   document.getElementById('czReseed'),
+  bar:      document.getElementById('czBar'),
+  square:   document.getElementById('czSquare'),
+  format:   document.getElementById('czFormat'),
+  duration: document.getElementById('czDuration'),
+  durationWrap: document.getElementById('czDurationWrap'),
+  exportHint:   document.getElementById('czExportHint'),
   download: document.getElementById('czDownload'),
 };
 
 const C = {
-  img: null,          // HTMLImageElement или null
+  img: null,                    // HTMLImageElement или null (= режим «без фото»)
   name: 'image',
-  mode: 'solid',      // solid | pixel | blur | glitch
-  region: { x: 0, y: 0, w: 100, h: 40 },
-  scale: 1,           // CSS-пиксель на пиксель изображения
+  mode: 'solid',                // solid | pixel | blur | glitch
+  region: { x: 64, y: 108, w: 512, h: 100 },
+  scale: 1,                     // CSS-пиксель на пиксель источника
   seed: 42,
-  drag: null,         // { type:'move'|'resize', corner?, ox?, oy? }
+  drag: null,
+  standaloneW: 640,
+  standaloneH: 360,
+  animRaf: 0,
+  animStart: 0,
+  animFrame: -1,
 };
 
-const MIN_REGION = 24;        // минимальный размер области (пиксели изображения)
-const HANDLE_TOL = 12;        // чувствительность углов (CSS-пиксели)
+const MIN_REGION = 24;
+const HANDLE_TOL = 12;
+const ANIM_FPS = 12;   // предпросмотр глитча
+const GIF_FPS = 10;    // кадры GIF
+const MP4_FPS = 24;    // кадры MP4
 
 // ---------- Вспомогательные ----------
 
@@ -373,7 +394,6 @@ function mulberry32(a) {
   };
 }
 
-/** Нужен ли чёрный или белый текст поверх блока */
 function readableTextColor(hex) {
   const m = /^#?([0-9a-f]{6})$/i.exec((hex || '').trim());
   if (!m) return '#ffffff';
@@ -383,20 +403,27 @@ function readableTextColor(hex) {
   return lum > 0.6 ? '#000000' : '#ffffff';
 }
 
+function sleep(ms) {
+  return new Promise(r => setTimeout(r, ms));
+}
+
+function sourceSize() {
+  return C.img
+    ? { w: C.img.naturalWidth, h: C.img.naturalHeight }
+    : { w: C.standaloneW, h: C.standaloneH };
+}
+
 function clampRegion() {
-  const img = C.img;
-  if (!img) return;
-  const iw = img.naturalWidth, ih = img.naturalHeight;
+  const s = sourceSize();
   const r = C.region;
-  r.w = Math.max(MIN_REGION, Math.min(r.w, iw));
-  r.h = Math.max(MIN_REGION, Math.min(r.h, ih));
-  r.x = Math.max(0, Math.min(r.x, iw - r.w));
-  r.y = Math.max(0, Math.min(r.y, ih - r.h));
+  r.w = Math.max(MIN_REGION, Math.min(r.w, s.w));
+  r.h = Math.max(MIN_REGION, Math.min(r.h, s.h));
+  r.x = Math.max(0, Math.min(r.x, s.w - r.w));
+  r.y = Math.max(0, Math.min(r.y, s.h - r.h));
 }
 
 function defaultRegion() {
-  const img = C.img;
-  const iw = img.naturalWidth, ih = img.naturalHeight;
+  const iw = C.img.naturalWidth, ih = C.img.naturalHeight;
   C.region = {
     x: Math.round(iw * 0.28),
     y: Math.round(ih * 0.12),
@@ -406,7 +433,18 @@ function defaultRegion() {
   clampRegion();
 }
 
-// ---------- Загрузка изображения ----------
+function defaultRegionStandalone() {
+  const w = C.standaloneW, h = C.standaloneH;
+  C.region = {
+    x: Math.round(w * 0.1),
+    y: Math.round(h * 0.3),
+    w: Math.round(w * 0.8),
+    h: Math.max(MIN_REGION, Math.round(h * 0.28)),
+  };
+  clampRegion();
+}
+
+// ---------- Загрузка и удаление фото ----------
 
 function loadImageFile(file) {
   if (!file || !file.type.startsWith('image/')) return;
@@ -416,9 +454,12 @@ function loadImageFile(file) {
     C.img = img;
     C.name = (file.name || 'image').replace(/\.[^.]+$/, '');
     defaultRegion();
-    cz.download.disabled = false;
-    cz.canvas.classList.add('visible');
+    cz.remove.hidden = false;
+    cz.sizeRow.hidden = true;
+    cz.stage.classList.remove('standalone');
     cz.hint.classList.add('hidden');
+    cz.canvas.classList.add('visible');
+    updateModeAvailability();
     renderCensor();
   };
   img.src = url;
@@ -427,6 +468,17 @@ function loadImageFile(file) {
 cz.file.addEventListener('change', () => {
   if (cz.file.files && cz.file.files[0]) loadImageFile(cz.file.files[0]);
   cz.file.value = '';
+});
+
+cz.remove.addEventListener('click', () => {
+  C.img = null;
+  C.name = 'image';
+  cz.remove.hidden = true;
+  cz.sizeRow.hidden = false;
+  cz.stage.classList.add('standalone');
+  defaultRegionStandalone();
+  updateModeAvailability();
+  renderCensor();
 });
 
 // Перетаскивание файла на сцену
@@ -460,19 +512,45 @@ window.addEventListener('paste', e => {
   }
 });
 
-// ---------- Режимы и настройки ----------
+// Размеры холста в режиме «без фото»
+function readStandaloneSize() {
+  const w = parseInt(cz.wInput.value, 10);
+  const h = parseInt(cz.hInput.value, 10);
+  if (w >= 32 && w <= 4096) C.standaloneW = w;
+  if (h >= 32 && h <= 4096) C.standaloneH = h;
+  clampRegion();
+  renderCensor();
+}
+cz.wInput.addEventListener('input', readStandaloneSize);
+cz.hInput.addEventListener('input', readStandaloneSize);
+
+// ---------- Режимы ----------
+
+function setMode(mode) {
+  C.mode = mode;
+  document.querySelectorAll('.mode-btn').forEach(b =>
+    b.classList.toggle('active', b.dataset.mode === mode));
+  document.querySelectorAll('.opt').forEach(o =>
+    o.classList.toggle('visible', o.dataset.opt === mode));
+  renderCensor();
+}
+
+function updateModeAvailability() {
+  document.querySelectorAll('.mode-btn').forEach(b => {
+    const needsPhoto = b.dataset.mode === 'pixel' || b.dataset.mode === 'blur';
+    b.disabled = needsPhoto && !C.img;
+  });
+  if (!C.img && (C.mode === 'pixel' || C.mode === 'blur')) setMode('solid');
+}
 
 document.querySelectorAll('.mode-btn').forEach(btn => {
   btn.addEventListener('click', () => {
-    document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    C.mode = btn.dataset.mode;
-    document.querySelectorAll('.opt').forEach(o => {
-      o.classList.toggle('visible', o.dataset.opt === C.mode);
-    });
-    renderCensor();
+    if (btn.disabled) return;
+    setMode(btn.dataset.mode);
   });
 });
+
+// ---------- Настройки эффектов ----------
 
 cz.color.addEventListener('input', renderCensor);
 cz.text.addEventListener('input', renderCensor);
@@ -484,6 +562,7 @@ cz.blur.addEventListener('input', () => {
   cz.blurV.textContent = cz.blur.value;
   renderCensor();
 });
+cz.animate.addEventListener('change', renderCensor);
 cz.reseed.addEventListener('click', () => {
   C.seed = Math.floor(Math.random() * 1e9);
   renderCensor();
@@ -491,12 +570,11 @@ cz.reseed.addEventListener('click', () => {
 
 // Формы области
 cz.bar.addEventListener('click', () => {
-  if (!C.img) return;
-  const iw = C.img.naturalWidth, ih = C.img.naturalHeight;
+  const s = sourceSize();
   const cx = C.region.x + C.region.w / 2;
   const cy = C.region.y + C.region.h / 2;
-  C.region.w = Math.round(iw * 0.55);
-  C.region.h = Math.max(MIN_REGION, Math.round(ih * 0.11));
+  C.region.w = Math.round(s.w * 0.55);
+  C.region.h = Math.max(MIN_REGION, Math.round(s.h * 0.11));
   C.region.x = cx - C.region.w / 2;
   C.region.y = cy - C.region.h / 2;
   clampRegion();
@@ -504,11 +582,10 @@ cz.bar.addEventListener('click', () => {
 });
 
 cz.square.addEventListener('click', () => {
-  if (!C.img) return;
-  const iw = C.img.naturalWidth, ih = C.img.naturalHeight;
+  const s = sourceSize();
   const cx = C.region.x + C.region.w / 2;
   const cy = C.region.y + C.region.h / 2;
-  const side = Math.round(Math.min(iw, ih) * 0.35);
+  const side = Math.round(Math.min(s.w, s.h) * 0.35);
   C.region.w = side;
   C.region.h = side;
   C.region.x = cx - side / 2;
@@ -517,31 +594,37 @@ cz.square.addEventListener('click', () => {
   renderCensor();
 });
 
-// ---------- Отрисовка эффекта (координаты = пиксели изображения) ----------
+// ---------- Отрисовка эффекта (координаты = пиксели источника) ----------
 
-function applyEffect(ctx) {
+/** Заливка области + опциональная подпись (сплошной блок и база глитча без фото) */
+function drawBlockContent(ctx, x, y, w, h) {
+  ctx.fillStyle = cz.color.value;
+  ctx.fillRect(x, y, w, h);
+  const label = cz.text.value.trim();
+  if (label) {
+    const fs = Math.min(h * 0.6, (w * 1.6) / Math.max(4, label.length));
+    ctx.font = `bold ${fs}px Arial, sans-serif`;
+    ctx.fillStyle = readableTextColor(cz.color.value);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, x + w / 2, y + h / 2 + fs * 0.05);
+    ctx.textAlign = 'start';
+    ctx.textBaseline = 'alphabetic';
+  }
+}
+
+function applyEffect(ctx, frame) {
   const img = C.img;
   const r = C.region;
+  const f = frame || 0;
 
   if (C.mode === 'solid') {
-    ctx.fillStyle = cz.color.value;
-    ctx.fillRect(r.x, r.y, r.w, r.h);
-
-    const label = cz.text.value.trim();
-    if (label) {
-      const fs = Math.min(r.h * 0.6, (r.w * 1.6) / Math.max(4, label.length));
-      ctx.font = `bold ${fs}px Arial, sans-serif`;
-      ctx.fillStyle = readableTextColor(cz.color.value);
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(label, r.x + r.w / 2, r.y + r.h / 2 + fs * 0.05);
-      ctx.textAlign = 'start';
-      ctx.textBaseline = 'alphabetic';
-    }
+    drawBlockContent(ctx, r.x, r.y, r.w, r.h);
     return;
   }
 
   if (C.mode === 'pixel') {
+    if (!img) return;
     const block = Math.max(2, Number(cz.block.value) || 16);
     const bw = Math.max(1, Math.round(r.w / block));
     const bh = Math.max(1, Math.round(r.h / block));
@@ -558,6 +641,7 @@ function applyEffect(ctx) {
   }
 
   if (C.mode === 'blur') {
+    if (!img) return;
     const amount = Math.max(1, Number(cz.blur.value) || 12);
     const tmp = document.createElement('canvas');
     tmp.width = img.naturalWidth;
@@ -575,18 +659,33 @@ function applyEffect(ctx) {
   }
 
   if (C.mode === 'glitch') {
-    const rnd = mulberry32(C.seed);
+    const rnd = mulberry32(C.seed + f * 1013);
     ctx.save();
     ctx.beginPath();
     ctx.rect(r.x, r.y, r.w, r.h);
     ctx.clip();
 
-    // Сдвиг полосами
-    const slices = Math.max(6, Math.round(r.h / 10));
-    const sh = r.h / slices;
-    for (let i = 0; i < slices; i++) {
-      const off = (rnd() * 2 - 1) * r.w * 0.18;
-      ctx.drawImage(img, r.x, r.y + i * sh, r.w, sh, r.x + off, r.y + i * sh, r.w, sh);
+    if (img) {
+      // Сдвиг фото полосами
+      const slices = Math.max(6, Math.round(r.h / 10));
+      const sh = r.h / slices;
+      for (let i = 0; i < slices; i++) {
+        const off = (rnd() * 2 - 1) * r.w * 0.18;
+        ctx.drawImage(img, r.x, r.y + i * sh, r.w, sh, r.x + off, r.y + i * sh, r.w, sh);
+      }
+    } else {
+      // Без фото: база (блок с подписью) сдвигается полосами, промежутки прозрачны
+      const tmp = document.createElement('canvas');
+      tmp.width = Math.max(1, Math.round(r.w));
+      tmp.height = Math.max(1, Math.round(r.h));
+      const tctx = tmp.getContext('2d');
+      drawBlockContent(tctx, 0, 0, tmp.width, tmp.height);
+      const slices = Math.max(6, Math.round(r.h / 10));
+      const sh = tmp.height / slices;
+      for (let i = 0; i < slices; i++) {
+        const off = (rnd() * 2 - 1) * r.w * 0.18;
+        ctx.drawImage(tmp, 0, i * sh, tmp.width, sh, r.x + off, r.y + i * sh, tmp.width, sh);
+      }
     }
 
     // Цветной шум
@@ -605,46 +704,85 @@ function applyEffect(ctx) {
   }
 }
 
+/** Кадр сцены на контекст (без рамки-оверлея) */
+function drawScene(ctx, frame, forceBlack) {
+  const s = sourceSize();
+  if (forceBlack) {
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, s.w, s.h);
+  }
+  if (C.img) ctx.drawImage(C.img, 0, 0);
+  applyEffect(ctx, frame);
+}
+
 // ---------- Предпросмотр ----------
 
-function renderCensor() {
-  const canvas = cz.canvas;
-  const img = C.img;
+function animationActive() {
+  return C.mode === 'glitch' &&
+    cz.animate.checked &&
+    document.getElementById('tab-censor').classList.contains('active');
+}
 
-  if (!img) {
-    cz.info.textContent = 'фото не загружено';
-    return;
+function syncAnim() {
+  const want = animationActive();
+  if (want) {
+    if (C.animRaf) return;
+    C.animStart = performance.now();
+    C.animFrame = -1;
+    const tick = t => {
+      if (!animationActive()) { C.animRaf = 0; return; }
+      const f = Math.floor((t - C.animStart) / (1000 / ANIM_FPS));
+      if (f !== C.animFrame) {
+        C.animFrame = f;
+        renderCensor(f);
+      }
+      C.animRaf = requestAnimationFrame(tick);
+    };
+    C.animRaf = requestAnimationFrame(tick);
+  } else if (C.animRaf) {
+    cancelAnimationFrame(C.animRaf);
+    C.animRaf = 0;
   }
+}
+
+function renderCensor(frame) {
+  const canvas = cz.canvas;
+  const s = sourceSize();
 
   clampRegion();
 
   const maxW = Math.max(240, cz.stage.clientWidth - 24);
   const maxH = Math.max(320, Math.round(window.innerHeight * 0.62));
-  const iw = img.naturalWidth, ih = img.naturalHeight;
-  let s = Math.min(maxW / iw, maxH / ih, 2);
-  if (!(s > 0)) s = 1;
-  C.scale = s;
+  let sc = Math.min(maxW / s.w, maxH / s.h, 2);
+  if (!(sc > 0)) sc = 1;
+  C.scale = sc;
 
-  const dw = Math.round(iw * s);
-  const dh = Math.round(ih * s);
+  const dw = Math.round(s.w * sc);
+  const dh = Math.round(s.h * sc);
   const dpr = window.devicePixelRatio || 1;
+  const pw = Math.round(dw * dpr);
+  const ph = Math.round(dh * dpr);
 
-  canvas.width = Math.round(dw * dpr);
-  canvas.height = Math.round(dh * dpr);
+  if (canvas.width !== pw || canvas.height !== ph) {
+    canvas.width = pw;
+    canvas.height = ph;
+  }
   canvas.style.width = dw + 'px';
   canvas.style.height = dh + 'px';
 
+  const f = frame !== undefined
+    ? frame
+    : (animationActive() ? Math.max(0, C.animFrame) : 0);
+
   const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr * sc, 0, 0, dpr * sc, 0, 0);
+  ctx.clearRect(0, 0, s.w, s.h);
+  drawScene(ctx, f, false);
 
-  // Картинка + эффект (координаты изображения)
-  ctx.setTransform(dpr * s, 0, 0, dpr * s, 0, 0);
-  ctx.drawImage(img, 0, 0);
-  applyEffect(ctx);
-
-  // Оверлей области (только предпросмотр, координаты CSS)
+  // Оверлей области (только предпросмотр)
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const r = C.region;
-  const x = r.x * s, y = r.y * s, w = r.w * s, h = r.h * s;
+  const x = r.x * sc, y = r.y * sc, w = r.w * sc, h = r.h * sc;
 
   ctx.save();
   ctx.strokeStyle = '#ff3040';
@@ -653,7 +791,6 @@ function renderCensor() {
   ctx.strokeRect(x, y, w, h);
   ctx.setLineDash([]);
 
-  // Угловые ручки
   ctx.fillStyle = '#ff3040';
   ctx.strokeStyle = '#ffffff';
   ctx.lineWidth = 1.5;
@@ -663,7 +800,9 @@ function renderCensor() {
   }
   ctx.restore();
 
-  cz.info.textContent = `${iw}×${ih} · область ${Math.round(r.w)}×${Math.round(r.h)}`;
+  cz.info.textContent = `${s.w}×${s.h} · область ${Math.round(r.w)}×${Math.round(r.h)}`;
+
+  syncAnim();
 }
 
 // ---------- Перемещение / изменение области ----------
@@ -693,13 +832,12 @@ function hitHandle(p) {
 }
 
 cz.canvas.addEventListener('pointerdown', e => {
-  if (!C.img) return;
   const p = eventToImage(e);
   const r = C.region;
   const handle = hitHandle(p);
 
   if (handle) {
-    C.drag = { type: 'resize', corner: handle, ox: p.x, oy: p.y, start: { ...r } };
+    C.drag = { type: 'resize', corner: handle, start: { ...r } };
   } else if (p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h) {
     C.drag = { type: 'move', ox: p.x - r.x, oy: p.y - r.y };
     cz.canvas.style.cursor = 'grabbing';
@@ -711,13 +849,11 @@ cz.canvas.addEventListener('pointerdown', e => {
 });
 
 cz.canvas.addEventListener('pointermove', e => {
-  if (!C.img) return;
   const p = eventToImage(e);
   const r = C.region;
-  const iw = C.img.naturalWidth, ih = C.img.naturalHeight;
+  const s = sourceSize();
 
   if (!C.drag) {
-    // Смена курсора при наведении на ручку
     const over = hitHandle(p) ||
       (p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h);
     cz.canvas.style.cursor = over ? 'move' : 'crosshair';
@@ -728,15 +864,15 @@ cz.canvas.addEventListener('pointermove', e => {
     r.x = p.x - C.drag.ox;
     r.y = p.y - C.drag.oy;
   } else {
-    const s = C.drag.start;
+    const st = C.drag.start;
     const c = C.drag.corner;
-    let x1 = s.x, y1 = s.y, x2 = s.x + s.w, y2 = s.y + s.h;
+    let x1 = st.x, y1 = st.y, x2 = st.x + st.w, y2 = st.y + st.h;
     if (c === 'tl' || c === 'bl') x1 = p.x; else x2 = p.x;
     if (c === 'tl' || c === 'tr') y1 = p.y; else y2 = p.y;
     x1 = Math.max(0, Math.min(x1, x2 - MIN_REGION));
     y1 = Math.max(0, Math.min(y1, y2 - MIN_REGION));
-    x2 = Math.min(iw, Math.max(x2, x1 + MIN_REGION));
-    y2 = Math.min(ih, Math.max(y2, y1 + MIN_REGION));
+    x2 = Math.min(s.w, Math.max(x2, x1 + MIN_REGION));
+    y2 = Math.min(s.h, Math.max(y2, y1 + MIN_REGION));
     r.x = x1; r.y = y1; r.w = x2 - x1; r.h = y2 - y1;
   }
   clampRegion();
@@ -752,35 +888,434 @@ function endDrag(e) {
 cz.canvas.addEventListener('pointerup', endDrag);
 cz.canvas.addEventListener('pointercancel', endDrag);
 
-// ---------- Экспорт ----------
+// =====================================================================
+// Экспорт
+// =====================================================================
 
-cz.download.addEventListener('click', () => {
-  const img = C.img;
-  if (!img) return;
+function downloadBytes(bytes, mime, filename) {
+  const blob = new Blob([bytes], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
 
+function exportBaseName() {
+  return `censor-${C.name || 'image'}`;
+}
+
+// ---------- PNG (один кадр) ----------
+
+function exportPNG() {
+  const s = sourceSize();
   const off = document.createElement('canvas');
-  off.width = img.naturalWidth;
-  off.height = img.naturalHeight;
+  off.width = s.w;
+  off.height = s.h;
   const ctx = off.getContext('2d');
-  ctx.drawImage(img, 0, 0);
-  applyEffect(ctx);
-
-  const filename = `censor-${C.name || 'image'}.png`;
+  drawScene(ctx, 0, false);
   off.toBlob(blob => {
     if (!blob) return;
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = filename;
+    a.download = exportBaseName() + '.png';
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   }, 'image/png');
+}
+
+// ---------- GIF-энкодер (LZW + медианный срез, без зависимостей) ----------
+
+function ByteBuf() {
+  this.parts = [];
+  this.n = 0;
+}
+ByteBuf.prototype.u8 = function (v) {
+  this.parts.push(Uint8Array.of(v & 255));
+  this.n++;
+};
+ByteBuf.prototype.u16 = function (v) {
+  this.parts.push(Uint8Array.of(v & 255, (v >> 8) & 255));
+  this.n += 2;
+};
+ByteBuf.prototype.str = function (s) {
+  const b = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i) & 255;
+  this.parts.push(b);
+  this.n += s.length;
+};
+ByteBuf.prototype.raw = function (arr) {
+  this.parts.push(arr);
+  this.n += arr.length;
+};
+ByteBuf.prototype.done = function () {
+  const out = new Uint8Array(this.n);
+  let o = 0;
+  for (const p of this.parts) { out.set(p, o); o += p.length; }
+  return out;
+};
+
+/** Медианный срез: packed-цвета (0xRRGGBB) → палитра ≤ maxColors */
+function medianCut(samples, maxColors) {
+  if (samples.length === 0) return [];
+  if (samples.length <= maxColors) return [...new Set(samples)];
+
+  const mkBox = list => {
+    let rmin = 255, rmax = 0, gmin = 255, gmax = 0, bmin = 255, bmax = 0;
+    for (const c of list) {
+      const r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
+      if (r < rmin) rmin = r; if (r > rmax) rmax = r;
+      if (g < gmin) gmin = g; if (g > gmax) gmax = g;
+      if (b < bmin) bmin = b; if (b > bmax) bmax = b;
+    }
+    const rr = rmax - rmin, gr = gmax - gmin, br = bmax - bmin;
+    let ch = 0, rng = rr;
+    if (gr > rng) { ch = 1; rng = gr; }
+    if (br > rng) { ch = 2; rng = br; }
+    return { list, ch, rng };
+  };
+
+  const boxes = [mkBox(samples)];
+  while (boxes.length < maxColors) {
+    let bi = -1;
+    for (let i = 0; i < boxes.length; i++) {
+      const bx = boxes[i];
+      if (bx.list.length < 2 || bx.rng <= 0) continue;
+      if (bi < 0 || bx.rng > boxes[bi].rng ||
+          (bx.rng === boxes[bi].rng && bx.list.length > boxes[bi].list.length)) bi = i;
+    }
+    if (bi < 0) break;
+    const bx = boxes[bi];
+    const ch = bx.ch;
+    const key = c => ch === 0 ? ((c >> 16) & 255) : ch === 1 ? ((c >> 8) & 255) : (c & 255);
+    bx.list.sort((a, b) => key(a) - key(b));
+    const mid = bx.list.length >> 1;
+    boxes.splice(bi, 1, mkBox(bx.list.slice(0, mid)), mkBox(bx.list.slice(mid)));
+  }
+
+  return boxes.map(bx => {
+    let r = 0, g = 0, b = 0;
+    for (const c of bx.list) { r += (c >> 16) & 255; g += (c >> 8) & 255; b += c & 255; }
+    const n = bx.list.length || 1;
+    return ((Math.round(r / n)) << 16) | ((Math.round(g / n)) << 8) | Math.round(b / n);
+  });
+}
+
+/** Квантование кадра: палитра (индекс 0 = прозрачный) + индексы пикселей */
+function quantizeFrame(rgba, w, h) {
+  const total = w * h;
+  const step = Math.max(1, Math.ceil(Math.sqrt(total / 60000)));
+
+  const samples = [];
+  for (let i = 0; i < total; i += step) {
+    const o = i * 4;
+    if (rgba[o + 3] >= 128) samples.push((rgba[o] << 16) | (rgba[o + 1] << 8) | rgba[o + 2]);
+  }
+  const colors = medianCut(samples, 255);
+
+  const indices = new Uint8Array(total);
+  const cache = new Int16Array(32768).fill(-1);
+  for (let i = 0; i < total; i++) {
+    const o = i * 4;
+    if (rgba[o + 3] < 128) continue;          // индекс 0 = прозрачный
+    const r = rgba[o], g = rgba[o + 1], b = rgba[o + 2];
+    const key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+    let idx = cache[key];
+    if (idx < 0) {
+      let best = 0, bd = Infinity;
+      for (let p = 0; p < colors.length; p++) {
+        const c = colors[p];
+        const dr = r - ((c >> 16) & 255), dg = g - ((c >> 8) & 255), db = b - (c & 255);
+        const d = dr * dr + dg * dg + db * db;
+        if (d < bd) { bd = d; best = p; }
+      }
+      idx = best + 1;                          // +1: индекс0 зарезервирован
+      cache[key] = idx;
+    }
+    indices[i] = idx;
+  }
+  return { colors, indices };
+}
+
+/** LZW-сжатие для GIF */
+function lzwEncode(indices, minCodeSize) {
+  const clear = 1 << minCodeSize;
+  const eoi = clear + 1;
+  let codeSize = minCodeSize + 1;
+  let next = eoi + 1;
+  const dict = new Int32Array(1 << 20);        // ключ (prefix<<8)|k, 0 = пусто
+  const out = [];
+  let cur = 0, curBits = 0;
+  const emit = code => {
+    cur |= code << curBits;
+    curBits += codeSize;
+    while (curBits >= 8) {
+      out.push(cur & 255);
+      cur >>>= 8;
+      curBits -= 8;
+    }
+  };
+
+  emit(clear);
+  if (indices.length === 0) {
+    emit(eoi);
+    if (curBits > 0) out.push(cur & 255);
+    return Uint8Array.from(out);
+  }
+
+  let prefix = indices[0];
+  for (let i = 1; i < indices.length; i++) {
+    const k = indices[i];
+    const key = (prefix << 8) | k;
+    const v = dict[key];
+    if (v !== 0) { prefix = v; continue; }
+    emit(prefix);
+    if (next === 4096) {
+      // Таблица полна — очистка (как в omggif/giflib)
+      emit(clear);
+      dict.fill(0);
+      next = eoi + 1;
+      codeSize = minCodeSize + 1;
+    } else {
+      // Бамп ДО присваивания: код, который сейчас добавляем, должен влезать в биты
+      if (next >= (1 << codeSize)) codeSize++;
+      dict[key] = next;
+      next++;
+    }
+    prefix = k;
+  }
+  emit(prefix);
+  emit(eoi);
+  if (curBits > 0) out.push(cur & 255);
+  return Uint8Array.from(out);
+}
+
+/** Собрать GIF89a: getFrame(i) → Uint8ClampedArray RGBA */
+async function encodeGIF(frameCount, width, height, fps, getFrame) {
+  const out = new ByteBuf();
+  out.str('GIF89a');
+  out.u16(width);
+  out.u16(height);
+  out.u8(0);   // packed: без глобальной палитры
+  out.u8(0);   // фон
+  out.u8(0);   // пиксель-аспект
+
+  // NETSCAPE2.0 — бесконечный цикл
+  out.u8(0x21); out.u8(0xFF); out.u8(11);
+  out.str('NETSCAPE2.0');
+  out.u8(3); out.u8(1); out.u16(0); out.u8(0);
+
+  const delay = Math.max(2, Math.round(100 / fps));
+
+  for (let f = 0; f < frameCount; f++) {
+    if (f % 6 === 5) await sleep(0);           // не блокировать UI надолго
+    const rgba = getFrame(f);
+    const { colors, indices } = quantizeFrame(rgba, width, height);
+
+    // Graphic Control Extension: disposal=2, прозрачный индекс 0
+    out.u8(0x21); out.u8(0xF9); out.u8(4);
+    out.u8(0x09);
+    out.u16(delay);
+    out.u8(0);
+    out.u8(0);
+
+    // Image Descriptor + локальная палитра на 256 цветов
+    out.u8(0x2C);
+    out.u16(0); out.u16(0);
+    out.u16(width); out.u16(height);
+    out.u8(0x87);
+    out.u8(0); out.u8(0); out.u8(0);           // индекс0 = прозрачный (чёрный)
+    for (let i = 0; i < 255; i++) {
+      const c = i < colors.length ? colors[i] : 0;
+      out.u8((c >> 16) & 255);
+      out.u8((c >> 8) & 255);
+      out.u8(c & 255);
+    }
+
+    out.u8(8);                                  // min code size
+    const lzw = lzwEncode(indices, 8);
+    for (let p = 0; p < lzw.length; p += 255) {
+      const chunk = lzw.subarray(p, p + 255);
+      out.u8(chunk.length);
+      out.raw(chunk);
+    }
+    out.u8(0);                                  // конец блоков
+  }
+
+  out.u8(0x3B);                                 // trailer
+  return out.done();
+}
+
+async function exportGIF() {
+  const s = sourceSize();
+  const dur = Number(cz.duration.value) || 3;
+  const n = GIF_FPS * dur;
+
+  const off = document.createElement('canvas');
+  off.width = s.w;
+  off.height = s.h;
+  const ctx = off.getContext('2d');
+
+  const getFrame = i => {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, s.w, s.h);
+    drawScene(ctx, i, false);
+    return ctx.getImageData(0, 0, s.w, s.h).data;
+  };
+
+  await sleep(30);                              // дать кнопке отрисовать статус
+  const bytes = await encodeGIF(n, s.w, s.h, GIF_FPS, getFrame);
+  downloadBytes(bytes, 'image/gif', exportBaseName() + '.gif');
+}
+
+// ---------- MP4 (WebCodecs H.264 + mp4-muxer) ----------
+
+async function pickVideoCodec(w, h, fps) {
+  const candidates = [
+    'avc1.42E028', 'avc1.4D4028', 'avc1.640028',
+    'avc1.42E01F', 'avc1.4D401F', 'avc1.42001F',
+  ];
+  for (const codec of candidates) {
+    try {
+      const cfg = { codec, width: w, height: h, framerate: fps, bitrate: 4_000_000 };
+      const sup = await VideoEncoder.isConfigSupported(cfg);
+      if (sup && sup.supported) return codec;
+    } catch (_) { /* пробуем следующий */ }
+  }
+  throw new Error('H.264-кодировщик не поддерживается этим браузером');
+}
+
+async function exportMP4() {
+  if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined') {
+    throw new Error('WebCodecs не поддерживается (нужен Chrome/Edge)');
+  }
+  if (!window.Mp4Muxer) throw new Error('Библиотека MP4 не загрузилась');
+
+  const s = sourceSize();
+  const W = Math.max(2, s.w - (s.w % 2));       // чётные размеры для H.264
+  const H = Math.max(2, s.h - (s.h % 2));
+  const dur = Number(cz.duration.value) || 3;
+  const n = MP4_FPS * dur;
+
+  const codec = await pickVideoCodec(W, H, MP4_FPS);
+
+  const off = document.createElement('canvas');
+  off.width = W;
+  off.height = H;
+  const ctx = off.getContext('2d');
+
+  const muxer = new window.Mp4Muxer.Muxer({
+    target: new window.Mp4Muxer.ArrayBufferTarget(),
+    video: { codec: 'avc', width: W, height: H },
+    fastStart: 'in-memory',
+  });
+
+  let encError = null;
+  const encoder = new VideoEncoder({
+    output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
+    error: e => { encError = e; },
+  });
+  encoder.configure({
+    codec,
+    width: W,
+    height: H,
+    framerate: MP4_FPS,
+    bitrate: Math.min(12_000_000, Math.max(1_500_000, W * H * MP4_FPS * 0.12)),
+  });
+
+  const sx = W / s.w, sy = H / s.h;
+  const frameDur = Math.round(1e6 / MP4_FPS);
+
+  await sleep(30);
+  try {
+    for (let i = 0; i < n; i++) {
+      if (encError) throw encError;
+      ctx.setTransform(sx, 0, 0, sy, 0, 0);
+      drawScene(ctx, i, true);                  // в MP4 нет прозрачности — фон чёрный
+      const vf = new VideoFrame(off, {
+        timestamp: i * frameDur,
+        duration: frameDur,
+      });
+      encoder.encode(vf, { keyFrame: i % (MP4_FPS * 2) === 0 });
+      vf.close();
+      if (encoder.encodeQueueSize > 8) await sleep(0);
+    }
+    await encoder.flush();
+    if (encError) throw encError;
+    muxer.finalize();
+    downloadBytes(muxer.target.buffer, 'video/mp4', exportBaseName() + '.mp4');
+  } finally {
+    try { encoder.close(); } catch (_) { /* уже закрыт */ }
+  }
+}
+
+// ---------- UI формата и кнопка скачивания ----------
+
+function updateFormatUI() {
+  const fmt = cz.format.value;
+  cz.durationWrap.hidden = fmt === 'png';
+  cz.download.textContent = '⬇ Скачать ' + fmt.toUpperCase();
+  cz.exportHint.textContent = fmt === 'png'
+    ? 'PNG — один кадр (прозрачный фон, если без фото).'
+    : fmt === 'gif'
+      ? 'GIF — анимация глитча, кадры зациклены. Больше длительность — больше файл.'
+      : 'MP4 — видео H.264; в MP4 нет прозрачности, поэтому фон чёрный.';
+}
+
+cz.format.addEventListener('change', updateFormatUI);
+cz.format.addEventListener('input', updateFormatUI);
+
+cz.download.addEventListener('click', async () => {
+  const fmt = cz.format.value;
+  const btn = cz.download;
+  btn.disabled = true;
+  try {
+    if (fmt === 'png') {
+      await sleep(20);
+      exportPNG();
+    } else if (fmt === 'gif') {
+      btn.textContent = '⏳ Готовлю GIF…';
+      await exportGIF();
+    } else {
+      btn.textContent = '⏳ Готовлю MP4…';
+      await exportMP4();
+    }
+  } catch (err) {
+    console.error(err);
+    alert('Не удалось экспортировать: ' + (err && err.message ? err.message : err));
+  } finally {
+    btn.disabled = false;
+    updateFormatUI();
+  }
 });
 
 // ---------- Реакция на размер окна ----------
 
-window.addEventListener('resize', () => {
-  if (C.img) renderCensor();
-});
+window.addEventListener('resize', () => renderCensor());
+
+// ---------- Инициализация ----------
+
+(function initCensor() {
+  // MP4 доступен только при наличии WebCodecs и загруженной библиотеки
+  const mp4Option = cz.format.querySelector('option[value="mp4"]');
+  if (mp4Option &&
+      (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined' || !window.Mp4Muxer)) {
+    mp4Option.disabled = true;
+  }
+
+  defaultRegionStandalone();
+  cz.remove.hidden = true;
+  cz.sizeRow.hidden = false;
+  updateModeAvailability();
+  updateFormatUI();
+  cz.canvas.classList.add('visible');
+  cz.stage.classList.add('standalone');
+  renderCensor();
+})();
+
