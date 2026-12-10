@@ -85,12 +85,10 @@
 
         <div class="field-row">
           <label class="field half">
-            <span>Масштаб PNG</span>
-            <select id="scale">
-              <option value="1">1× (обычный)</option>
-              <option value="2" selected>2× (для видео 1080p)</option>
-              <option value="3">3×</option>
-              <option value="4">4×</option>
+            <span>Формат</span>
+            <select id="plaqueFormat">
+              <option value="png" selected>PNG (статичный)</option>
+              <option value="gif">GIF (счётчик времени)</option>
             </select>
           </label>
           <div class="field half export-size">
@@ -99,12 +97,35 @@
           </div>
         </div>
 
+        <div class="field-row" id="gifRangeRow" hidden>
+          <label class="field half">
+            <span>Счёт от (ЧЧ:ММ:СС)</span>
+            <input type="text" id="gifFrom" value="00:00:03" autocomplete="off">
+          </label>
+          <label class="field half">
+            <span>Счёт до (ЧЧ:ММ:СС)</span>
+            <input type="text" id="gifTo" value="00:00:10" autocomplete="off">
+          </label>
+        </div>
+
+        <div class="field-row">
+          <label class="field half">
+            <span>Масштаб</span>
+            <select id="scale">
+              <option value="1">1× (обычный)</option>
+              <option value="2" selected>2× (для видео 1080p)</option>
+              <option value="3">3×</option>
+              <option value="4">4×</option>
+            </select>
+          </label>
+        </div>
+
         <div class="buttons">
           <button id="download" class="btn primary">⬇ Скачать PNG</button>
           <button id="reset" class="btn ghost">Сбросить</button>
         </div>
 
-        <p class="hint-small">PNG сохраняется с прозрачным фоном — его можно наложить поверх видео в любом редакторе.</p>
+        <p class="hint-small" id="plaqueHint">PNG сохраняется с прозрачным фоном — его можно наложить поверх видео в любом редакторе.</p>
       </section>
 
       <!-- Предпросмотр -->
