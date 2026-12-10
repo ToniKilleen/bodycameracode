@@ -33,9 +33,9 @@ const el = {
 
 const DEFAULTS = {
   title: 'Ведется запись',
-  device: '631-871',
-  start: '10.12.2026 / 00:50',
-  duration: '00:00:03',
+  device: '',
+  start: '00.00.0000 / 00:00',
+  duration: '00:00:00',
   accent: '#ff3040',
   textColor: '#ffffff',
   bgColor: '#000000',
