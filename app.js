@@ -910,7 +910,7 @@ function exportBaseName() {
 
 // ---------- PNG (один кадр) ----------
 
-function exportPNG() {
+function exportCensorPNG() {
   const s = sourceSize();
   const off = document.createElement('canvas');
   off.width = s.w;
@@ -1278,7 +1278,7 @@ cz.download.addEventListener('click', async () => {
   try {
     if (fmt === 'png') {
       await sleep(20);
-      exportPNG();
+      exportCensorPNG();
     } else if (fmt === 'gif') {
       btn.textContent = '⏳ Готовлю GIF…';
       await exportGIF();
