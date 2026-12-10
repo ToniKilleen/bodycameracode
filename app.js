@@ -250,7 +250,7 @@ function render() {
 
 // ---------- Экспорт в PNG ----------
 
-function exportPNG() {
+function exportPlaquePNG() {
   const c = getConfig();
   const m = layout(c);
   const s = c.scale;
@@ -306,7 +306,7 @@ function resetAll() {
   node.addEventListener('change', render);
 });
 
-el.download.addEventListener('click', exportPNG);
+el.download.addEventListener('click', exportPlaquePNG);
 el.reset.addEventListener('click', resetAll);
 
 // Первый рендер
