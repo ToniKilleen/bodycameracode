@@ -24,6 +24,11 @@ const el = {
   preview:   document.getElementById('preview'),
   download:  document.getElementById('download'),
   reset:     document.getElementById('reset'),
+  plaqueFormat: document.getElementById('plaqueFormat'),
+  gifRangeRow:  document.getElementById('gifRangeRow'),
+  gifFrom:   document.getElementById('gifFrom'),
+  gifTo:     document.getElementById('gifTo'),
+  plaqueHint:   document.getElementById('plaqueHint'),
 };
 
 const DEFAULTS = {
@@ -306,11 +311,131 @@ function resetAll() {
   node.addEventListener('change', render);
 });
 
-el.download.addEventListener('click', exportPlaquePNG);
+// ---------- Экспорт в GIF (счётчик времени) ----------
+
+/** "00:00:03" → секунды (null, если неверный формат) */
+function parseHMS(s) {
+  const m = /^(\d{1,2}):([0-5]\d):([0-5]\d)$/.exec(String(s || '').trim());
+  if (!m) return null;
+  return Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]);
+}
+
+/** секунды → "00:00:03" */
+function formatHMS(t) {
+  const h = Math.floor(t / 3600);
+  const m = Math.floor((t % 3600) / 60);
+  const s = t % 60;
+  return String(h).padStart(2, '0') + ':' +
+         String(m).padStart(2, '0') + ':' +
+         String(s).padStart(2, '0');
+}
+
+/**
+ * GIF с бегущим счётчиком «Время записи»:
+ * от `gifFrom` до `gifTo` включительно, один кадр = одна секунда (реальное время).
+ * Возвращает Uint8Array готового GIF.
+ */
+async function encodePlaqueGIF() {
+  const from = parseHMS(el.gifFrom.value);
+  const to = parseHMS(el.gifTo.value);
+  if (from === null || to === null) {
+    throw new Error('Формат времени: ЧЧ:ММ:СС, например 00:00:03');
+  }
+  if (to <= from) throw new Error('«Счёт до» должен быть позже «Счёт от»');
+  const totalSec = to - from;
+  if (totalSec > 600) throw new Error('Отсчёт длиннее 10 минут — уменьши диапазон');
+
+  const c0 = getConfig();
+
+  // Ширина плашки — под самую длинную строку времени во всех кадрах
+  measureCtx.font = `bold ${L.rowSize}px Arial, sans-serif`;
+  const lineW = str => measureCtx.measureText(`Время записи: ${str}`).width;
+  let bestDur = c0.duration;
+  if (lineW(formatHMS(from)) > lineW(bestDur)) bestDur = formatHMS(from);
+  if (lineW(formatHMS(to)) > lineW(bestDur)) bestDur = formatHMS(to);
+
+  const c = { ...c0, duration: bestDur };
+  const m = layout(c);
+  const s = Number(el.scale.value) || 1;
+  const W = Math.round(m.w * s);
+  const H = Math.round(m.h * s);
+
+  const off = document.createElement('canvas');
+  off.width = W;
+  off.height = H;
+  const ctx = off.getContext('2d');
+
+  const n = totalSec + 1;   // кадры: from, from+1, …, to
+  const getFrame = i => {
+    ctx.setTransform(s, 0, 0, s, 0, 0);
+    ctx.clearRect(0, 0, m.w, m.h);
+    const lines = [
+      `Номер устройства: ${c.device}`,
+      `Начало записи: ${c.start}`,
+      `Время записи: ${formatHMS(from + i)}`,
+    ];
+    drawPlaque(ctx, c, { ...m, lines });
+    return ctx.getImageData(0, 0, W, H).data;
+  };
+  const getDelay = () => 100;   // 100 единиц GIF = 1 секунда на кадр
+  return encodeGIF(n, W, H, GIF_FPS, getFrame, getDelay);
+}
+
+// ---------- UI формата плашки ----------
+
+function updatePlaqueFormatUI() {
+  const fmt = el.plaqueFormat.value;
+  el.gifRangeRow.hidden = fmt !== 'gif';
+  el.download.textContent = '⬇ Скачать ' + fmt.toUpperCase();
+
+  if (fmt !== 'gif') {
+    el.plaqueHint.textContent =
+      'PNG сохраняется с прозрачным фоном — его можно наложить поверх видео в любом редакторе.';
+    return;
+  }
+
+  const from = parseHMS(el.gifFrom.value);
+  const to = parseHMS(el.gifTo.value);
+  el.plaqueHint.textContent = (from !== null && to !== null && to > from && to - from <= 600)
+    ? `GIF идёт в реальном времени: ${to - from} секунд, счётчик обновляется каждую секунду. ` +
+      'В GIF прозрачность фона только «вкл/выкл» — для полностью прозрачного фона поставь прозрачность 0%.'
+    : 'Укажи «Счёт от» и «Счёт до» в формате ЧЧ:ММ:СС — например 00:00:03 и 00:00:10 (максимум 10 минут).';
+}
+
+['change', 'input'].forEach(ev => {
+  el.plaqueFormat.addEventListener(ev, updatePlaqueFormatUI);
+  el.gifFrom.addEventListener(ev, updatePlaqueFormatUI);
+  el.gifTo.addEventListener(ev, updatePlaqueFormatUI);
+});
+
+el.download.addEventListener('click', async () => {
+  const fmt = el.plaqueFormat.value;
+  if (fmt !== 'gif') {
+    exportPlaquePNG();
+    return;
+  }
+
+  const btn = el.download;
+  btn.disabled = true;
+  try {
+    btn.textContent = '⏳ Готовлю GIF…';
+    const bytes = await encodePlaqueGIF();
+    const safeDevice = (getConfig().device || 'plaque').replace(/[^\w\-]+/g, '_');
+    const range = `${(el.gifFrom.value || '').replace(/[^\d]/g, '')}-${(el.gifTo.value || '').replace(/[^\d]/g, '')}`;
+    downloadBytes(bytes, 'image/gif', `bodycam-${safeDevice}-${range}.gif`);
+  } catch (err) {
+    console.error(err);
+    alert('Не удалось создать GIF: ' + (err && err.message ? err.message : err));
+  } finally {
+    btn.disabled = false;
+    updatePlaqueFormatUI();
+  }
+});
 el.reset.addEventListener('click', resetAll);
 
 // Первый рендер
 render();
+updatePlaqueFormatUI();
 
 /* =====================================================================
    Вкладки
@@ -1097,7 +1222,7 @@ function lzwEncode(indices, minCodeSize) {
 }
 
 /** Собрать GIF89a: getFrame(i) → Uint8ClampedArray RGBA */
-async function encodeGIF(frameCount, width, height, fps, getFrame) {
+async function encodeGIF(frameCount, width, height, fps, getFrame, getDelayCs) {
   const out = new ByteBuf();
   out.str('GIF89a');
   out.u16(width);
@@ -1111,12 +1236,11 @@ async function encodeGIF(frameCount, width, height, fps, getFrame) {
   out.str('NETSCAPE2.0');
   out.u8(3); out.u8(1); out.u16(0); out.u8(0);
 
-  const delay = Math.max(2, Math.round(100 / fps));
-
   for (let f = 0; f < frameCount; f++) {
     if (f % 6 === 5) await sleep(0);           // не блокировать UI надолго
     const rgba = getFrame(f);
     const { colors, indices } = quantizeFrame(rgba, width, height);
+    const delay = Math.max(2, getDelayCs ? getDelayCs(f) : Math.round(100 / fps));
 
     // Graphic Control Extension: disposal=2, прозрачный индекс 0
     out.u8(0x21); out.u8(0xF9); out.u8(4);
